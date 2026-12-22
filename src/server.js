@@ -19,6 +19,7 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.mp3': 'audio/mpeg',
   '.ico': 'image/x-icon',
 };
 
@@ -48,7 +49,7 @@ async function serveIndexHtml(req, res, config) {
   }
 }
 
-async function serveStaticFile(res, relPath, isHtml = false, { cachePublic = false } = {}) {
+async function serveStaticFile(req, res, relPath, isHtml = false, { cachePublic = false, allowRanges = false } = {}) {
   const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
   const fullPath = path.resolve(PUBLIC_DIR, normalized);
   if (!fullPath.startsWith(PUBLIC_DIR + path.sep)) {
@@ -63,6 +64,27 @@ async function serveStaticFile(res, relPath, isHtml = false, { cachePublic = fal
       res.setHeader('Cache-Control', 'public, max-age=86400');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Type', contentType);
+      if (allowRanges) {
+        res.setHeader('Accept-Ranges', 'bytes');
+        const range = String(req.headers.range || '');
+        const match = range.match(/^bytes=(\d*)-(\d*)$/);
+        if (match && data.length > 0) {
+          const start = match[1] ? Number.parseInt(match[1], 10) : 0;
+          const end = match[2] ? Math.min(data.length - 1, Number.parseInt(match[2], 10)) : data.length - 1;
+          if (start >= 0 && start <= end && start < data.length) {
+            const slice = data.subarray(start, end + 1);
+            res.setHeader('Content-Range', `bytes ${start}-${end}/${data.length}`);
+            res.setHeader('Content-Length', slice.length);
+            res.writeHead(206);
+            res.end(slice);
+            return;
+          }
+          res.setHeader('Content-Range', `bytes */${data.length}`);
+          res.writeHead(416);
+          res.end();
+          return;
+        }
+      }
       res.setHeader('Content-Length', data.length);
       res.writeHead(200);
       res.end(data);
@@ -95,15 +117,22 @@ export function createAppServer(config, dbBundle) {
           return;
         }
         if (pathname === '/admin' || pathname === '/admin/' || pathname === '/admin.html') {
-          await serveStaticFile(res, 'admin.html', true);
+          await serveStaticFile(req, res, 'admin.html', true);
           return;
         }
         if (pathname.startsWith('/styles/') || pathname.startsWith('/js/')) {
-          await serveStaticFile(res, pathname.slice(1), false);
+          await serveStaticFile(req, res, pathname.slice(1), false);
           return;
         }
         if (pathname.startsWith('/images/')) {
-          await serveStaticFile(res, pathname.slice(1), false, { cachePublic: true });
+          await serveStaticFile(req, res, pathname.slice(1), false, { cachePublic: true });
+          return;
+        }
+        if (pathname.startsWith('/audio/')) {
+          await serveStaticFile(req, res, pathname.slice(1), false, {
+            cachePublic: true,
+            allowRanges: true,
+          });
           return;
         }
       }

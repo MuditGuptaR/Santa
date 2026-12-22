@@ -1,16 +1,15 @@
 // Warm procedural Web Audio holiday sound engine + optional ambient soundscapes
-// Zero external audio assets (CSP clean under default-src 'self').
+// Uses /audio/santa-hohoho.mp3 for the sleigh-click Santa voice (CSP media-src 'self').
 
 const MUTE_KEY = 'santa_audio_muted';
 const AMBIENT_KEY = 'santa_ambient_mode'; // 'off' | 'fireplace' | 'wind'
+const SANTA_VOICE_URL = '/audio/santa-hohoho.mp3';
 
 let ctx = null;
 let bus = null;
 let noiseWhiteBuf = null;
 let noisePinkBuf = null;
-let breathNoiseBuf = null;
-let glottalWaveCache = null;
-let lastHoHoAt = -10;
+let santaVoiceAudio = null;
 let ambientState = { mode: 'off', nodes: [], timerId: null };
 let lifecycleBound = false;
 
@@ -34,6 +33,10 @@ export function setMuted(muted) {
   }
   if (muted) {
     pauseAmbientNodes();
+    if (santaVoiceAudio && !santaVoiceAudio.paused) {
+      santaVoiceAudio.pause();
+      santaVoiceAudio.currentTime = 0;
+    }
   } else if (getAmbientMode() !== 'off') {
     startAmbientInternal(getAmbientMode());
   }
@@ -510,34 +513,6 @@ export function playThemeShift(resolvedTheme) {
   }
 }
 
-function getGlottalWave(audioCtx) {
-  if (glottalWaveCache) return glottalWaveCache;
-  const N = 32;
-  const real = new Float32Array(N);
-  const imag = new Float32Array(N);
-  imag[1] = 1.0;
-  for (let n = 2; n < N; n += 1) {
-    imag[n] = 0.85 / Math.pow(n, 1.55);
-  }
-  glottalWaveCache = audioCtx.createPeriodicWave(real, imag);
-  return glottalWaveCache;
-}
-
-function getBreathNoiseBuffer(audioCtx) {
-  if (breathNoiseBuf) return breathNoiseBuf;
-  const len = Math.floor(audioCtx.sampleRate * 1.2);
-  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-  const data = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < len; i += 1) {
-    // 1-pole lowpassed breath color (warm aspiration, not harsh static)
-    last = last * 0.72 + (Math.random() * 2 - 1) * 0.28;
-    data[i] = last * 2.2;
-  }
-  breathNoiseBuf = buf;
-  return buf;
-}
-
 export function playSleighBellEasterEgg() {
   if (isMuted() || !ensureAudio()) return;
   playSleighBellShake({ at: 0, intensity: 0.42 });
@@ -546,177 +521,25 @@ export function playSleighBellEasterEgg() {
   playCelestaNote(1318.51, { at: 0.15, vel: 0.2, decay: 1.05, pan: 0.24, bright: true });
 }
 
-// Warm bass/baritone formant-synthesized "Ho! Ho! Ho!" laugh (zero external files)
+// Plays the recorded "Ho Ho Ho Merry Christmas" Santa clip when clicking the sleigh
 export function playSantaHoHoHo() {
-  if (isMuted() || !ensureAudio()) return;
-  const now = ctx.currentTime + 0.03;
-  if (now - lastHoHoAt < 1.55) {
-    // Still give a tiny sparkle if clicked rapidly during a laugh
-    playSleighBellShake({ at: 0, intensity: 0.26 });
-    return;
-  }
-  lastHoHoAt = now;
-
-  const glottalWave = getGlottalWave(ctx);
-  const breathBuf = getBreathNoiseBuffer(ctx);
-
-  // Subtle sleigh bells accompanying Santa's laugh
-  playSleighBellShake({ at: 0, intensity: 0.28 });
-  playSleighBellShake({ at: 1.12, intensity: 0.34 });
-
-  // Warmth EQ feeding the shared master bus
-  const laughShelf = ctx.createBiquadFilter();
-  laughShelf.type = 'lowshelf';
-  laughShelf.frequency.value = 160;
-  laughShelf.gain.value = 3;
-
-  const laughLP = ctx.createBiquadFilter();
-  laughLP.type = 'lowpass';
-  laughLP.frequency.value = 3400;
-  laughLP.Q.value = 0.7;
-
-  const laughBus = ctx.createGain();
-  laughBus.gain.value = 0.56;
-  laughBus.connect(laughShelf);
-  laughShelf.connect(laughLP);
-  connectToBus(laughLP, 0.24, 0);
-
-  const beats = [
-    { t: 0.0, hDur: 0.055, vDur: 0.26, f0: [118, 152, 102], pkT: 0.075, f1: [450, 400], f2: [810, 740], amp: 0.85, pan: -0.08 },
-    { t: 0.42, hDur: 0.055, vDur: 0.28, f0: [124, 160, 104], pkT: 0.08, f1: [480, 405], f2: [840, 745], amp: 0.95, pan: 0.0 },
-    { t: 0.86, hDur: 0.065, vDur: 0.44, f0: [130, 168, 94], pkT: 0.1, f1: [510, 390], f2: [860, 730], amp: 1.0, pan: 0.08 },
-  ];
-
-  for (const b of beats) {
-    const t0 = now + b.t;
-    const tVoice = t0 + b.hDur - 0.015; // 15 ms H -> O overlap
-    const tEnd = tVoice + b.vDur + 0.08;
-
-    const beatBus = ctx.createGain();
-    if (ctx.createStereoPanner) {
-      const p = ctx.createStereoPanner();
-      p.pan.value = b.pan;
-      beatBus.connect(p);
-      p.connect(laughBus);
-    } else {
-      beatBus.connect(laughBus);
+  if (isMuted()) return;
+  try {
+    if (!santaVoiceAudio) {
+      santaVoiceAudio = new Audio(SANTA_VOICE_URL);
+      santaVoiceAudio.preload = 'auto';
+      santaVoiceAudio.volume = 0.78;
     }
-
-    // Parallel bass-male "O" formant bank (F1, F2, F3)
-    const formants = [
-      { f: b.f1, q: 7.0, g: 1.0 },
-      { f: b.f2, q: 8.2, g: 0.65 },
-      { f: [2300, 2260], q: 11.5, g: 0.18 },
-    ].map(({ f, q, g }) => {
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.Q.value = q;
-      bp.frequency.setValueAtTime(f[0], t0);
-      bp.frequency.exponentialRampToValueAtTime(f[1], tVoice + b.vDur);
-      const fg = ctx.createGain();
-      fg.gain.value = g;
-      bp.connect(fg);
-      fg.connect(beatBus);
-      return bp;
-    });
-
-    // Breathy "H" onset aspiration routed into the same vowel formants
-    const ns = ctx.createBufferSource();
-    ns.buffer = breathBuf;
-    const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(0.0001, t0);
-    nGain.gain.linearRampToValueAtTime(0.55 * b.amp, t0 + 0.02);
-    nGain.gain.setValueAtTime(0.5 * b.amp, t0 + b.hDur - 0.01);
-    nGain.gain.linearRampToValueAtTime(0.06 * b.amp, tVoice + 0.04);
-    nGain.gain.exponentialRampToValueAtTime(0.0001, tVoice + b.vDur);
-    ns.connect(nGain);
-    for (const bp of formants) nGain.connect(bp);
-
-    // Voiced glottal source + H1/sub-octave chest warmth
-    const osc = ctx.createOscillator();
-    osc.setPeriodicWave(glottalWave);
-    const chest = ctx.createOscillator();
-    chest.type = 'sine';
-    const sub = ctx.createOscillator();
-    sub.type = 'sine';
-
-    for (const [o, mul] of [[osc, 1], [chest, 1], [sub, 0.5]]) {
-      o.frequency.setValueAtTime(b.f0[0] * mul, tVoice);
-      o.frequency.exponentialRampToValueAtTime(b.f0[1] * mul, tVoice + b.pkT);
-      o.frequency.exponentialRampToValueAtTime(b.f0[2] * mul, tVoice + b.vDur);
+    if (!santaVoiceAudio.paused && !santaVoiceAudio.ended) {
+      return; // Let the current Santa clip finish cleanly without chopping it off
     }
-
-    // Natural pitch vibrato (5.5 Hz) + slight jitter (21 Hz)
-    const vib = ctx.createOscillator();
-    vib.frequency.value = 5.5;
-    const vibG = ctx.createGain();
-    vibG.gain.value = 3.8;
-    const vibSubG = ctx.createGain();
-    vibSubG.gain.value = 1.9;
-    const jit = ctx.createOscillator();
-    jit.frequency.value = 21;
-    const jitG = ctx.createGain();
-    jitG.gain.value = 1.6;
-    vib.connect(vibG);
-    vibG.connect(osc.frequency);
-    vibG.connect(chest.frequency);
-    vib.connect(vibSubG);
-    vibSubG.connect(sub.frequency);
-    jit.connect(jitG);
-    jitG.connect(osc.frequency);
-
-    const srcLP = ctx.createBiquadFilter();
-    srcLP.type = 'lowpass';
-    srcLP.frequency.value = 2100;
-    srcLP.Q.value = 0.7;
-
-    const vGain = ctx.createGain();
-    vGain.gain.setValueAtTime(0.0001, tVoice);
-    vGain.gain.linearRampToValueAtTime(0.7 * b.amp, tVoice + 0.035);
-    vGain.gain.setValueAtTime(0.62 * b.amp, tVoice + b.pkT + 0.04);
-    vGain.gain.exponentialRampToValueAtTime(0.0001, tVoice + b.vDur);
-
-    // Subtle belly-chuckle AM shake (~6.5 Hz)
-    const amLfo = ctx.createOscillator();
-    amLfo.frequency.value = 6.5;
-    const amDepth = ctx.createGain();
-    amDepth.gain.value = 0.09 * b.amp;
-    amLfo.connect(amDepth);
-    amDepth.connect(vGain.gain);
-
-    osc.connect(srcLP);
-    srcLP.connect(vGain);
-    for (const bp of formants) vGain.connect(bp);
-
-    // Clean chest + sub-octave envelope bypassing F2/F3
-    const chestSum = ctx.createGain();
-    chestSum.gain.value = 0.14;
-    const subSum = ctx.createGain();
-    subSum.gain.value = 0.06;
-    const chestEnv = ctx.createGain();
-    chestEnv.gain.setValueAtTime(0.0001, tVoice);
-    chestEnv.gain.linearRampToValueAtTime(b.amp, tVoice + 0.035);
-    chestEnv.gain.exponentialRampToValueAtTime(0.0001, tVoice + b.vDur);
-    chest.connect(chestSum);
-    chestSum.connect(chestEnv);
-    sub.connect(subSum);
-    subSum.connect(chestEnv);
-    chestEnv.connect(beatBus);
-
-    ns.start(t0);
-    ns.stop(tEnd);
-    osc.start(tVoice);
-    osc.stop(tEnd);
-    chest.start(tVoice);
-    chest.stop(tEnd);
-    sub.start(tVoice);
-    sub.stop(tEnd);
-    vib.start(tVoice);
-    vib.stop(tEnd);
-    jit.start(tVoice);
-    jit.stop(tEnd);
-    amLfo.start(tVoice);
-    amLfo.stop(tEnd);
+    santaVoiceAudio.currentTime = 0;
+    const playPromise = santaVoiceAudio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {});
+    }
+  } catch {
+    playSleighBellEasterEgg();
   }
 }
 

@@ -48,7 +48,7 @@ async function serveIndexHtml(req, res, config) {
   }
 }
 
-async function serveStaticFile(res, relPath, isHtml = false) {
+async function serveStaticFile(res, relPath, isHtml = false, { cachePublic = false } = {}) {
   const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
   const fullPath = path.resolve(PUBLIC_DIR, normalized);
   if (!fullPath.startsWith(PUBLIC_DIR + path.sep)) {
@@ -59,6 +59,15 @@ async function serveStaticFile(res, relPath, isHtml = false) {
     const data = await fs.readFile(fullPath);
     const ext = path.extname(fullPath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    if (cachePublic) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Length', data.length);
+      res.writeHead(200);
+      res.end(data);
+      return;
+    }
     sendText(res, 200, data, contentType, isHtml);
   } catch {
     sendText(res, 404, 'Not found');
@@ -89,12 +98,12 @@ export function createAppServer(config, dbBundle) {
           await serveStaticFile(res, 'admin.html', true);
           return;
         }
-        if (
-          pathname.startsWith('/styles/') ||
-          pathname.startsWith('/js/') ||
-          pathname.startsWith('/images/')
-        ) {
+        if (pathname.startsWith('/styles/') || pathname.startsWith('/js/')) {
           await serveStaticFile(res, pathname.slice(1), false);
+          return;
+        }
+        if (pathname.startsWith('/images/')) {
+          await serveStaticFile(res, pathname.slice(1), false, { cachePublic: true });
           return;
         }
       }

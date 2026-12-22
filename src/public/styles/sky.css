@@ -130,11 +130,20 @@
 /* Celestial Stage: Crescent ("cut") Moon <-> Warm Winter Sun */
 .sky-celestial {
   position: absolute;
-  top: clamp(48px, 10vh, 102px);
-  left: clamp(20px, 9vw, 140px);
-  width: clamp(68px, 8vw, 104px);
-  height: clamp(68px, 8vw, 104px);
+  top: clamp(28px, 6vh, 72px);
+  left: clamp(16px, 3.2vw, 56px);
+  width: clamp(64px, 6.2vw, 96px);
+  height: clamp(64px, 6.2vw, 96px);
   pointer-events: none;
+}
+
+@media (max-width: 959px) {
+  .sky-celestial {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(18px, env(safe-area-inset-left));
+    width: 54px;
+    height: 54px;
+  }
 }
 
 .celestial-body {

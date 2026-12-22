@@ -949,6 +949,21 @@
   }
 }
 
+@media (max-width: 959px) {
+  .app-shell {
+    padding-top: max(74px, calc(env(safe-area-inset-top) + 64px));
+  }
+
+  .auth-topbar {
+    margin-top: -54px;
+    min-height: 44px;
+  }
+
+  .auth-wrap {
+    margin-top: clamp(28px, 6vh, 64px);
+  }
+}
+
 @media (max-width: 440px) {
   .status-stepper {
     grid-template-columns: 1fr;

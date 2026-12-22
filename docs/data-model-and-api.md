@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS participants (
   city TEXT NOT NULL DEFAULT '',
   state TEXT NOT NULL DEFAULT '',
   pincode TEXT NOT NULL DEFAULT '',
+  delivery_phone TEXT NOT NULL DEFAULT '',
   likes TEXT NOT NULL DEFAULT '',
   wishlist_urls TEXT NOT NULL DEFAULT '[]',
   dislikes_avoid TEXT NOT NULL DEFAULT '',

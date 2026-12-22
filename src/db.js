@@ -66,6 +66,7 @@ export function initSchema(db, { defaultPwSalt = '', defaultPwHash = '' } = {}) 
       city TEXT NOT NULL DEFAULT '',
       state TEXT NOT NULL DEFAULT '',
       pincode TEXT NOT NULL DEFAULT '',
+      delivery_phone TEXT NOT NULL DEFAULT '',
       likes TEXT NOT NULL DEFAULT '',
       wishlist_urls TEXT NOT NULL DEFAULT '[]',
       dislikes_avoid TEXT NOT NULL DEFAULT '',
@@ -140,6 +141,7 @@ export function initSchema(db, { defaultPwSalt = '', defaultPwHash = '' } = {}) 
     ['city', "ALTER TABLE participants ADD COLUMN city TEXT NOT NULL DEFAULT ''"],
     ['state', "ALTER TABLE participants ADD COLUMN state TEXT NOT NULL DEFAULT ''"],
     ['pincode', "ALTER TABLE participants ADD COLUMN pincode TEXT NOT NULL DEFAULT ''"],
+    ['delivery_phone', "ALTER TABLE participants ADD COLUMN delivery_phone TEXT NOT NULL DEFAULT ''"],
   ];
   for (const [colName, ddl] of addressMigrations) {
     if (!participantCols.has(colName)) {

@@ -6,6 +6,7 @@ export function renderProfileTab(container, state, { onSaved, onAuthError }) {
   const p = state.profile;
   const c = state.completeness;
   let deliveryMode = p.deliveryMode === 'in_person' ? 'in_person' : 'ship';
+  let deliveryPhoneDraft = p.deliveryPhone || p.phone || '';
   let wishlist = [...(p.wishlistUrls || [])];
 
   function render() {
@@ -127,6 +128,21 @@ export function renderProfileTab(container, state, { onSaved, onAuthError }) {
               <span class="field-hint">Numbers only (6 digits). Letters are blocked.</span>
               <span id="pincode-err" class="field-error" role="alert"></span>
             </div>
+
+            <div class="field">
+              <label for="pf-delivery-phone">Mobile number for delivery (optional)</label>
+              <input
+                id="pf-delivery-phone"
+                class="tabular"
+                type="tel"
+                inputmode="tel"
+                autocomplete="tel"
+                maxlength="16"
+                value="${esc(deliveryPhoneDraft)}"
+                placeholder="98765 43210"
+              />
+              <span class="field-hint">Prefilled with your login number. Shown to your Secret Santa for courier delivery — edit or clear it anytime.</span>
+            </div>
           </fieldset>
 
           <div class="field">
@@ -183,6 +199,7 @@ export function renderProfileTab(container, state, { onSaved, onAuthError }) {
       p.city = document.getElementById('pf-city').value;
       p.state = document.getElementById('pf-state').value;
       p.pincode = document.getElementById('pf-pincode').value;
+      deliveryPhoneDraft = document.getElementById('pf-delivery-phone').value;
       p.likes = document.getElementById('pf-likes').value;
       p.dislikesAvoid = document.getElementById('pf-avoid').value;
       p.sizes = document.getElementById('pf-sizes').value;
@@ -274,6 +291,7 @@ export function renderProfileTab(container, state, { onSaved, onAuthError }) {
             city: p.city,
             state: p.state,
             pincode: trimmedPin,
+            deliveryPhone: deliveryPhoneDraft.trim(),
             likes: p.likes,
             wishlistUrls: cleanUrls,
             dislikesAvoid: p.dislikesAvoid,

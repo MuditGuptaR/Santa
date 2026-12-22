@@ -48,6 +48,7 @@ function rowToProfile(row) {
     city: row.city || '',
     state: row.state || '',
     pincode: row.pincode || '',
+    deliveryPhone: row.delivery_phone || '',
     address: row.address || '',
     landmarkPincode: row.landmark_pincode || '',
     likes: row.likes,
@@ -211,7 +212,7 @@ export async function handlePublicRoute(req, res, pathname, { config, db, transa
     const row = db
       .prepare(
         `SELECT phone, name, delivery_mode, address, landmark_pincode,
-                address_line1, address_line2, landmark, city, state, pincode,
+                address_line1, address_line2, landmark, city, state, pincode, delivery_phone,
                 likes, wishlist_urls, dislikes_avoid, sizes, note_for_santa
          FROM participants WHERE id = ?`
       )
@@ -274,6 +275,20 @@ export async function handlePublicRoute(req, res, pathname, { config, db, transa
       return true;
     }
 
+    const rawDeliveryPhone =
+      body.deliveryPhone === undefined || body.deliveryPhone === null
+        ? ''
+        : String(body.deliveryPhone).trim();
+    let deliveryPhone = '';
+    if (rawDeliveryPhone) {
+      const phoneCheck = normalizePhone(rawDeliveryPhone);
+      if (!phoneCheck.ok) {
+        sendJson(res, 400, { error: 'Delivery mobile number must be a valid 10-digit number.' });
+        return true;
+      }
+      deliveryPhone = phoneCheck.phone;
+    }
+
     const address = formatStructuredAddress({
       addressLine1,
       addressLine2,
@@ -291,7 +306,7 @@ export async function handlePublicRoute(req, res, pathname, { config, db, transa
     db.prepare(
       `UPDATE participants
        SET name = ?, delivery_mode = ?, address = ?, landmark_pincode = ?,
-           address_line1 = ?, address_line2 = ?, landmark = ?, city = ?, state = ?, pincode = ?,
+           address_line1 = ?, address_line2 = ?, landmark = ?, city = ?, state = ?, pincode = ?, delivery_phone = ?,
            likes = ?, wishlist_urls = ?, dislikes_avoid = ?, sizes = ?, note_for_santa = ?
        WHERE id = ?`
     ).run(
@@ -305,6 +320,7 @@ export async function handlePublicRoute(req, res, pathname, { config, db, transa
       city,
       state,
       rawPincode,
+      deliveryPhone,
       likes,
       JSON.stringify(wishlistUrls),
       dislikesAvoid,
@@ -323,6 +339,7 @@ export async function handlePublicRoute(req, res, pathname, { config, db, transa
       city,
       state,
       pincode: rawPincode,
+      deliveryPhone,
       address,
       landmarkPincode,
       likes,
@@ -350,7 +367,7 @@ export async function handlePublicRoute(req, res, pathname, { config, db, transa
       .prepare(
         `SELECT a.unwrapped, a.gift_status, a.eta_hint, a.santa_clues, a.giftee_guess,
                 g.name, g.delivery_mode, g.address, g.landmark_pincode,
-                g.address_line1, g.address_line2, g.landmark, g.city, g.state, g.pincode,
+                g.address_line1, g.address_line2, g.landmark, g.city, g.state, g.pincode, g.delivery_phone,
                 g.likes, g.wishlist_urls, g.dislikes_avoid, g.sizes, g.note_for_santa
          FROM assignments a
          JOIN participants g ON g.id = a.giftee_id
@@ -383,6 +400,7 @@ export async function handlePublicRoute(req, res, pathname, { config, db, transa
             city: santaRow.city || '',
             state: santaRow.state || '',
             pincode: santaRow.pincode || '',
+            deliveryPhone: santaRow.delivery_phone || '',
             address: santaRow.address || '',
             landmarkPincode: santaRow.landmark_pincode || '',
             likes: santaRow.likes,

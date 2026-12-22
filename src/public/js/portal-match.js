@@ -2,7 +2,7 @@ import { playGrandRevealChime, playSaveChime, playUnwrapChime } from './audio.js
 import { burstConfetti } from './confetti.js';
 import { icon } from './icons.js';
 import { renderOrnamentCrestSvg, renderWrappedGiftSvg } from './mascot.js';
-import { api, copyText, esc, prefersReducedMotion, safeExternalUrl, showToast } from './shared.js';
+import { api, copyText, esc, formatPhoneDisplay, prefersReducedMotion, safeExternalUrl, showToast } from './shared.js';
 
 const STEPS = [
   { key: 'brainstorming', label: 'Brainstorming' },
@@ -215,14 +215,19 @@ export function renderMatchTab(container, assignmentData, { onRefresh, onAuthErr
 
           <div class="detail-grid">
             ${
-              fullAddress
+              fullAddress || g.deliveryPhone
                 ? `
               <div class="detail-item">
                 <div class="row-between">
                   <div class="detail-label">Delivery Address</div>
                   <button type="button" id="copy-addr-btn" class="btn-ghost btn-sm">${icon('copy')} Copy</button>
                 </div>
-                <div class="detail-value">${esc(fullAddress)}</div>
+                ${fullAddress ? `<div class="detail-value">${esc(fullAddress)}</div>` : `<div class="muted small">No street address provided yet.</div>`}
+                ${
+                  g.deliveryPhone
+                    ? `<div class="detail-value tabular small"><strong>Mobile:</strong> ${esc(formatPhoneDisplay(g.deliveryPhone))}</div>`
+                    : ''
+                }
               </div>
             `
                 : `<div class="detail-item"><div class="detail-label">Delivery Address</div><div class="muted small">No address provided yet. Ask gently in Anonymous Q&amp;A.</div></div>`
@@ -310,7 +315,11 @@ export function renderMatchTab(container, assignmentData, { onRefresh, onAuthErr
   const copyAddrBtn = document.getElementById('copy-addr-btn');
   if (copyAddrBtn && asSanta?.giftee) {
     copyAddrBtn.addEventListener('click', async () => {
-      const text = [asSanta.giftee.name, formatGifteeAddress(asSanta.giftee)]
+      const text = [
+        asSanta.giftee.name,
+        formatGifteeAddress(asSanta.giftee),
+        asSanta.giftee.deliveryPhone ? `Mobile: ${asSanta.giftee.deliveryPhone}` : '',
+      ]
         .filter(Boolean)
         .join('\n');
       const ok = await copyText(text).catch(() => false);

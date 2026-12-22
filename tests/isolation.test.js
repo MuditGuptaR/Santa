@@ -150,6 +150,22 @@ test('full lifecycle enforces reset gate, blind admin, zero-IDOR, masked chat, a
       });
       assert.equal(prof.status, 400); // javascript: URL rejected!
 
+      const badDeliveryPhone = await reqJson(baseUrl, '/api/me', {
+        method: 'PUT',
+        cookie: r.cookie,
+        body: {
+          name: c.name,
+          deliveryMode: 'ship',
+          addressLine1: c.addr,
+          city: 'Pune',
+          state: 'Maharashtra',
+          pincode: '411001',
+          deliveryPhone: '12345',
+          likes: 'Books and coffee',
+        },
+      });
+      assert.equal(badDeliveryPhone.status, 400);
+
       const profOk = await reqJson(baseUrl, '/api/me', {
         method: 'PUT',
         cookie: r.cookie,
@@ -162,6 +178,7 @@ test('full lifecycle enforces reset gate, blind admin, zero-IDOR, masked chat, a
           city: 'Pune',
           state: 'Maharashtra',
           pincode: '411001',
+          deliveryPhone: `+91 ${c.phone}`,
           likes: 'Books and coffee',
           wishlistUrls: ['https://example.com/wish'],
         },
@@ -169,6 +186,7 @@ test('full lifecycle enforces reset gate, blind admin, zero-IDOR, masked chat, a
       assert.equal(profOk.status, 200);
       assert.equal(profOk.data.completeness.isComplete, true);
       assert.equal(profOk.data.profile.pincode, '411001');
+      assert.equal(profOk.data.profile.deliveryPhone, c.phone);
       sessions.push({ ...c, cookie: r.cookie });
     }
 
@@ -196,6 +214,7 @@ test('full lifecycle enforces reset gate, blind admin, zero-IDOR, masked chat, a
     assert.equal(aliceAssign.data.asGiftee.santaName, undefined);
     assert.equal(aliceAssign.data.asGiftee.santa_id, undefined);
     assert.equal(aliceAssign.data.asSanta.giftee.phone, undefined);
+    assert.ok(/^\d{10}$/.test(aliceAssign.data.asSanta.giftee.deliveryPhone));
     assert.equal(aliceAssign.data.asSanta.gifteeGuess, undefined);
 
     // 'delivered' status is rejected; only brainstorming/ordered/shipped are allowed

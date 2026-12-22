@@ -366,7 +366,7 @@ export async function handlePublicRoute(req, res, pathname, { config, db, transa
     const santaRow = db
       .prepare(
         `SELECT a.unwrapped, a.gift_status, a.eta_hint, a.santa_clues, a.giftee_guess,
-                g.name, g.delivery_mode, g.address, g.landmark_pincode,
+                g.phone AS giftee_login_phone, g.name, g.delivery_mode, g.address, g.landmark_pincode,
                 g.address_line1, g.address_line2, g.landmark, g.city, g.state, g.pincode, g.delivery_phone,
                 g.likes, g.wishlist_urls, g.dislikes_avoid, g.sizes, g.note_for_santa
          FROM assignments a
@@ -400,7 +400,7 @@ export async function handlePublicRoute(req, res, pathname, { config, db, transa
             city: santaRow.city || '',
             state: santaRow.state || '',
             pincode: santaRow.pincode || '',
-            deliveryPhone: santaRow.delivery_phone || '',
+            deliveryPhone: santaRow.delivery_phone || santaRow.giftee_login_phone || '',
             address: santaRow.address || '',
             landmarkPincode: santaRow.landmark_pincode || '',
             likes: santaRow.likes,

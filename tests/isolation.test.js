@@ -217,6 +217,26 @@ test('full lifecycle enforces reset gate, blind admin, zero-IDOR, masked chat, a
     assert.ok(/^\d{10}$/.test(aliceAssign.data.asSanta.giftee.deliveryPhone));
     assert.equal(aliceAssign.data.asSanta.gifteeGuess, undefined);
 
+    // Leaving deliveryPhone empty falls back to login phone so the delivering Secret Santa always has a contact number
+    const clearDp = await reqJson(baseUrl, '/api/me', {
+      method: 'PUT',
+      cookie: sessions[1].cookie,
+      body: {
+        name: 'Bob',
+        deliveryMode: 'ship',
+        addressLine1: '202 Cedar Lane, Pune',
+        city: 'Pune',
+        state: 'Maharashtra',
+        pincode: '411001',
+        deliveryPhone: '',
+        likes: 'Books and coffee',
+      },
+    });
+    assert.equal(clearDp.status, 200);
+    assert.equal(clearDp.data.profile.deliveryPhone, '');
+    const santaCheck = await reqJson(baseUrl, '/api/assignment', { cookie: sessions[0].cookie });
+    assert.ok(/^\d{10}$/.test(santaCheck.data.asSanta.giftee.deliveryPhone));
+
     // 'delivered' status is rejected; only brainstorming/ordered/shipped are allowed
     const badStatus = await reqJson(baseUrl, '/api/assignment/gift', {
       method: 'PATCH',

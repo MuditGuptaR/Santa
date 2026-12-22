@@ -141,7 +141,7 @@ export function renderProfileTab(container, state, { onSaved, onAuthError }) {
                 value="${esc(deliveryPhoneDraft)}"
                 placeholder="98765 43210"
               />
-              <span class="field-hint">Prefilled with your login number. Shown to your Secret Santa for courier delivery — edit or clear it anytime.</span>
+              <span class="field-hint">Prefilled with your login number. Shown to your Secret Santa for courier delivery — edit to use an alternate number.</span>
             </div>
           </fieldset>
 

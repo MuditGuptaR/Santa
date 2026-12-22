@@ -1,0 +1,16 @@
+services:
+  secret-santa:
+    build: .
+    container_name: secret-santa
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${PORT:-3090}:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      BIND_HOST: 0.0.0.0
+      PORT: 3000
+      DB_PATH: /app/data/portal.db
+    volumes:
+      - ./data:/app/data

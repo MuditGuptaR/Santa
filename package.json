@@ -1,0 +1,14 @@
+{
+  "name": "secret-santa-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Private, zero-dependency Secret Santa portal for friends behind cloudflared",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js"
+  }
+}

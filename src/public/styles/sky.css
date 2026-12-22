@@ -1,0 +1,391 @@
+/* Layered Winter Sky, Real Day/Night Crossfade, Crescent Moon <-> Sun & Sleigh */
+
+.sky-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Stacked night & day gradient layers for true 60fps CSS opacity crossfade */
+.sky-layer {
+  position: absolute;
+  inset: 0;
+  transition: opacity 1050ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sky-layer-night {
+  background: linear-gradient(180deg, #070d20 0%, #0b132b 56%, #182544 100%);
+  opacity: 1;
+}
+
+.sky-layer-day {
+  background: linear-gradient(180deg, #b8d3eb 0%, #dceaf6 52%, #f6efe7 100%);
+  opacity: 0;
+}
+
+[data-theme='light'] .sky-layer-day {
+  opacity: 1;
+}
+
+/* Dawn / Dusk Horizon Wash (blooms softly during Dark <-> Light switch) */
+.sky-horizon-wash {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -6%;
+  height: 62%;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.sky-horizon-wash.dawn {
+  background: radial-gradient(
+    ellipse 75% 80% at 32% 96%,
+    rgba(255, 206, 132, 0.72) 0%,
+    rgba(244, 152, 134, 0.34) 42%,
+    transparent 76%
+  );
+  animation: horizon-bloom 1250ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.sky-horizon-wash.dusk {
+  background: radial-gradient(
+    ellipse 75% 80% at 30% 96%,
+    rgba(232, 146, 108, 0.56) 0%,
+    rgba(130, 88, 162, 0.36) 44%,
+    transparent 76%
+  );
+  animation: horizon-bloom 1250ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes horizon-bloom {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scaleY(0.88);
+  }
+  38% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scaleY(1.06);
+  }
+}
+
+/* Soft Nordic Aurora ribbons (strong at night, misty glow by day) */
+.sky-aurora {
+  position: absolute;
+  inset: -10% -20% 18%;
+  opacity: 1;
+  filter: blur(44px);
+  transform-origin: center;
+  animation: aurora-drift 28s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+  transition: opacity 950ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme='light'] .sky-aurora {
+  opacity: 0.32;
+}
+
+.sky-aurora::before,
+.sky-aurora::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+
+.sky-aurora::before {
+  top: 6%;
+  left: 8%;
+  width: 68%;
+  height: 55%;
+  background: radial-gradient(ellipse at center, var(--aurora-a) 0%, transparent 70%);
+}
+
+.sky-aurora::after {
+  top: 14%;
+  right: 4%;
+  width: 58%;
+  height: 48%;
+  background: radial-gradient(ellipse at center, var(--aurora-b) 0%, transparent 72%);
+}
+
+@keyframes aurora-drift {
+  0% {
+    transform: translate3d(-3%, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, -2%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-1%, 3%, 0) scale(0.98);
+  }
+}
+
+/* Celestial Stage: Crescent ("cut") Moon <-> Warm Winter Sun */
+.sky-celestial {
+  position: absolute;
+  top: clamp(48px, 10vh, 102px);
+  left: clamp(20px, 9vw, 140px);
+  width: clamp(68px, 8vw, 104px);
+  height: clamp(68px, 8vw, 104px);
+  pointer-events: none;
+}
+
+.celestial-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+  transition:
+    transform 1000ms cubic-bezier(0.34, 1.24, 0.5, 1),
+    opacity 720ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.celestial-body svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Soft atmospheric corona (radial gradient, no CSS box-shadow halo) */
+.celestial-body::before {
+  content: '';
+  position: absolute;
+  inset: -95%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.celestial-moon::before {
+  background: radial-gradient(
+    circle at center,
+    rgba(218, 232, 255, 0.22) 0%,
+    rgba(166, 198, 232, 0.08) 38%,
+    transparent 68%
+  );
+}
+
+.celestial-sun::before {
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 224, 130, 0.42) 0%,
+    rgba(246, 196, 98, 0.16) 40%,
+    transparent 70%
+  );
+}
+
+/* Default / Night state: Crescent Moon high in sky, Sun tucked below horizon */
+.celestial-moon {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1) rotate(-6deg);
+}
+
+.celestial-sun {
+  opacity: 0;
+  transform: translate3d(38px, 92px, 0) scale(0.48) rotate(-52deg);
+}
+
+/* Light / Day state: Moon sets low & left, Warm Sun rises proudly */
+[data-theme='light'] .celestial-moon {
+  opacity: 0;
+  transform: translate3d(-44px, 88px, 0) scale(0.48) rotate(-58deg);
+}
+
+[data-theme='light'] .celestial-sun {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+}
+
+.sun-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sun-spin 56s linear infinite;
+}
+
+@keyframes sun-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.moon-companion-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: moon-star-twinkle 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes moon-star-twinkle {
+  from { opacity: 0.42; transform: scale(0.84); }
+  to { opacity: 1; transform: scale(1.1); }
+}
+
+/* Snow, Twinkling Stars, Lantern Embers & Falling Wish Stars Canvas */
+.sky-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Santa's Sleigh (position, tangent bank, depth scale & articulated stride driven by sky.js) */
+.sleigh-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sleigh-flight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: auto;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  opacity: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.sleigh-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.sleigh-body-fill {
+  fill: var(--sleigh-fill);
+  transition: fill 820ms ease;
+}
+
+.sleigh-accent-fill {
+  fill: var(--sleigh-accent);
+  transition: fill 820ms ease;
+}
+
+.sleigh-beard-fill {
+  fill: var(--sleigh-beard);
+  transition: fill 820ms ease;
+}
+
+.sleigh-stroke {
+  stroke: var(--sleigh-fill);
+  transition: stroke 820ms ease;
+}
+
+.sleigh-lantern-core {
+  fill: var(--sleigh-lantern);
+  transition: fill 820ms ease;
+}
+
+.sleigh-lantern-glow {
+  fill: var(--sleigh-lantern);
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: lantern-pulse 2.2s ease-in-out infinite;
+}
+
+.rudolph-nose-glow {
+  fill: #ff5b7a;
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: nose-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes lantern-pulse {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes nose-pulse {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.45);
+  }
+}
+
+/* Grounded Layered Pine-Tree Horizon Silhouettes */
+.pine-horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(92px, 16vh, 175px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pine-layer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: fill 950ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pine-far {
+  fill: var(--ridge-far);
+}
+
+.pine-mid {
+  fill: var(--ridge-mid);
+}
+
+.pine-near {
+  fill: var(--ridge-near);
+}
+
+/* Calm resting pose when user prefers reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .sky-aurora,
+  .sun-rays,
+  .moon-companion-star,
+  .sleigh-lantern-glow,
+  .rudolph-nose-glow {
+    animation: none !important;
+  }
+
+  .sky-layer,
+  .celestial-body,
+  .pine-layer,
+  .sleigh-body-fill,
+  .sleigh-accent-fill,
+  .sleigh-beard-fill,
+  .sleigh-stroke {
+    transition: none !important;
+  }
+
+  .sky-horizon-wash {
+    display: none;
+  }
+
+  .sleigh-flight {
+    opacity: 0.85;
+    transform: translate3d(18vw, 7vh, 0) scale(0.72) rotate(-3deg);
+    pointer-events: none;
+  }
+}

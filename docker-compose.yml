@@ -1,16 +1,30 @@
 services:
   secret-santa:
-    build: .
-    container_name: secret-santa
+    build:
+      context: .
+      dockerfile: Dockerfile
     restart: unless-stopped
-    ports:
-      - "${BIND_ADDR:-127.0.0.1}:${PORT:-3090}:3000"
-    env_file:
-      - .env
+    expose:
+      - "3000"
     environment:
       NODE_ENV: production
       BIND_HOST: 0.0.0.0
       PORT: 3000
       DB_PATH: /app/data/portal.db
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEFAULT_INITIAL_PASSWORD: ${DEFAULT_INITIAL_PASSWORD:-}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
     volumes:
-      - ./data:/app/data
+      # Named volume inherits /app/data ownership (node:node, 1000:1000) automatically on first start
+      - secret-santa-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  secret-santa-data:

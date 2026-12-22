@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { hashPassword } from './auth.js';
 import { loadConfig } from './config.js';
 import { initSchema, openDatabase } from './db.js';
-import { sendJson, sendText } from './http.js';
+import { isHttpsRequest, sendJson, sendText } from './http.js';
 import { handleAdminRoute } from './routes-admin.js';
 import { handlePublicRoute } from './routes-public.js';
 
@@ -21,6 +21,32 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
 };
+
+const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
+
+function resolveOgOrigin(req, config) {
+  if (config.publicOrigin) {
+    return config.publicOrigin;
+  }
+  const fwdHost = config.trustProxy
+    ? String(req.headers['x-forwarded-host'] || '').split(',')[0].trim()
+    : '';
+  const host = fwdHost || String(req.headers.host || '').trim();
+  if (!SAFE_HOST_RE.test(host)) return '';
+  const proto = isHttpsRequest(req, config.cookieSecureMode, config.trustProxy) ? 'https' : 'http';
+  return `${proto}://${host}`;
+}
+
+async function serveIndexHtml(req, res, config) {
+  const fullPath = path.resolve(PUBLIC_DIR, 'index.html');
+  try {
+    const raw = await fs.readFile(fullPath, 'utf8');
+    const rendered = raw.replaceAll('{{OG_ORIGIN}}', resolveOgOrigin(req, config));
+    sendText(res, 200, rendered, 'text/html; charset=utf-8', true);
+  } catch {
+    sendText(res, 404, 'Not found');
+  }
+}
 
 async function serveStaticFile(res, relPath, isHtml = false) {
   const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
@@ -56,14 +82,18 @@ export function createAppServer(config, dbBundle) {
 
       if (req.method === 'GET' || req.method === 'HEAD') {
         if (pathname === '/' || pathname === '/index.html') {
-          await serveStaticFile(res, 'index.html', true);
+          await serveIndexHtml(req, res, config);
           return;
         }
         if (pathname === '/admin' || pathname === '/admin/' || pathname === '/admin.html') {
           await serveStaticFile(res, 'admin.html', true);
           return;
         }
-        if (pathname.startsWith('/styles/') || pathname.startsWith('/js/')) {
+        if (
+          pathname.startsWith('/styles/') ||
+          pathname.startsWith('/js/') ||
+          pathname.startsWith('/images/')
+        ) {
           await serveStaticFile(res, pathname.slice(1), false);
           return;
         }

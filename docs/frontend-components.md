@@ -6,8 +6,10 @@ Vanilla HTML/CSS/JS frontend under `src/public/` with zero build step, zero thir
 
 ```text
 src/public/
-├── index.html                  # Participant portal shell + discreet metadata
+├── index.html                  # Participant portal shell + discreet Open Graph metadata
 ├── admin.html                  # Isolated Organizer dashboard shell
+├── images/
+│   └── og-preview.png          # 1200x630 discreet WhatsApp/social link preview card
 ├── styles/
 │   ├── tokens.css              # Nordic Twilight & Frost dual-theme tokens, typography, browser surfaces
 │   ├── sky.css                 # Twilight sky, aurora drift, parallax pines, Santa sleigh arcs, admin sky

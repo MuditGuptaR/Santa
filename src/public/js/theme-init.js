@@ -1,19 +1,21 @@
 (function () {
   var KEY = 'santa_theme_mode';
-  var mode = 'auto';
+  var resolved = null;
   try {
     var saved = localStorage.getItem(KEY);
-    if (saved === 'dark' || saved === 'light' || saved === 'auto') {
-      mode = saved;
+    if (saved === 'dark' || saved === 'light') {
+      resolved = saved;
     }
   } catch (e) {
-    mode = 'auto';
+    resolved = null;
   }
 
-  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  var resolved = mode === 'auto' ? (mq && mq.matches ? 'dark' : 'light') : mode;
+  if (!resolved) {
+    var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    resolved = mq && mq.matches ? 'dark' : 'light';
+  }
+
   var root = document.documentElement;
-  root.dataset.themeMode = mode;
   root.dataset.theme = resolved;
   var metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {

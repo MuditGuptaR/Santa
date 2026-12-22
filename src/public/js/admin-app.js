@@ -2,7 +2,6 @@
 
 const appEl = document.getElementById('admin-app');
 const THEME_KEY = 'santa_theme_mode';
-const THEME_CYCLE = ['auto', 'dark', 'light'];
 
 let adminState = null;
 let toastTimer = null;
@@ -11,7 +10,6 @@ const ICON_BASE = 'width="16" height="16" viewBox="0 0 24 24" fill="none" stroke
 const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
   moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/>',
-  auto: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
@@ -25,73 +23,53 @@ function icon(name) {
 function getThemeMode() {
   try {
     const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'dark' || saved === 'light' || saved === 'auto') return saved;
+    if (saved === 'dark' || saved === 'light') return saved;
   } catch {
     // Ignore storage errors
   }
-  return 'auto';
-}
-
-function resolveThemeMode(mode) {
-  if (mode === 'dark' || mode === 'light') return mode;
+  const current = document.documentElement.dataset.theme;
+  if (current === 'dark' || current === 'light') return current;
   return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
     ? 'dark'
     : 'light';
 }
 
 function applyThemeMode(mode) {
-  const safe = THEME_CYCLE.includes(mode) ? mode : 'auto';
-  const resolved = resolveThemeMode(safe);
-  document.documentElement.dataset.themeMode = safe;
+  const resolved = mode === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = resolved;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
     metaTheme.setAttribute('content', resolved === 'dark' ? '#0B132B' : '#DCE7F3');
   }
   try {
-    localStorage.setItem(THEME_KEY, safe);
+    localStorage.setItem(THEME_KEY, resolved);
   } catch {
     // Ignore storage errors
   }
-  return safe;
+  return resolved;
 }
 
 let adminFadeTimer = null;
 
-function getNextAdminTheme(cur) {
-  const osDark =
-    window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const order = osDark ? ['auto', 'light', 'dark'] : ['auto', 'dark', 'light'];
-  return order[(order.indexOf(cur) + 1) % order.length];
-}
-
-function cycleAdminThemeWithReveal(sourceEl, onSwap) {
+function cycleAdminThemeWithReveal(onSwap) {
   const cur = getThemeMode();
-  const prevResolved = resolveThemeMode(cur);
-  const next = getNextAdminTheme(cur);
-  const nextResolved = resolveThemeMode(next);
+  const next = cur === 'dark' ? 'light' : 'dark';
   const reduced =
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const commit = () => {
-    const applied = applyThemeMode(next);
-    if (onSwap) onSwap(applied);
-    return applied;
-  };
-
-  if (prevResolved === nextResolved || reduced) {
-    return commit();
+  if (!reduced) {
+    const root = document.documentElement;
+    root.classList.add('theme-fallback-fade');
+    clearTimeout(adminFadeTimer);
+    adminFadeTimer = setTimeout(() => root.classList.remove('theme-fallback-fade'), 1150);
   }
-
-  const root = document.documentElement;
-  root.classList.add('theme-fallback-fade');
-  clearTimeout(adminFadeTimer);
-  adminFadeTimer = setTimeout(() => root.classList.remove('theme-fallback-fade'), 1150);
-  return commit();
+  const applied = applyThemeMode(next);
+  if (onSwap) onSwap(applied);
+  return applied;
 }
 
 function themeLabel(mode) {
-  return mode === 'dark' ? 'Dark' : mode === 'light' ? 'Light' : 'Auto';
+  return mode === 'light' ? 'Light' : 'Dark';
 }
 
 function renderThemeButton() {
@@ -101,7 +79,8 @@ function renderThemeButton() {
       type="button"
       class="btn-chip"
       data-admin-theme-cycle
-      aria-label="Theme: ${themeLabel(mode)}. Click to cycle."
+      title="Switch between Light and Dark theme"
+      aria-label="Theme: ${themeLabel(mode)}. Click to switch."
     >
       ${icon(mode)}
       <span>${themeLabel(mode)}</span>
@@ -114,24 +93,12 @@ function bindThemeButton(root) {
   if (!btn) return;
   const paint = (mode) => {
     btn.innerHTML = `${icon(mode)}<span>${themeLabel(mode)}</span>`;
-    btn.setAttribute('aria-label', `Theme: ${themeLabel(mode)}. Click to cycle.`);
+    btn.setAttribute('aria-label', `Theme: ${themeLabel(mode)}. Click to switch.`);
     const svg = btn.querySelector('.ui-icon');
     if (svg) svg.classList.add('theme-icon-pop');
   };
   btn.addEventListener('click', () => {
-    cycleAdminThemeWithReveal(btn, paint);
-  });
-}
-
-if (window.matchMedia) {
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    if (getThemeMode() === 'auto') {
-      applyThemeMode('auto');
-      const btn = document.querySelector('[data-admin-theme-cycle]');
-      if (btn) {
-        btn.innerHTML = `${icon('auto')}<span>Auto</span>`;
-      }
-    }
+    cycleAdminThemeWithReveal(paint);
   });
 }
 

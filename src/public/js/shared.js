@@ -112,8 +112,8 @@ export function renderThemeAndSoundControls() {
       type="button"
       class="btn-chip"
       data-theme-cycle
-      title="Switch color theme (Auto / Dark / Light)"
-      aria-label="Theme: ${esc(getThemeLabel(mode))}. Click to cycle."
+      title="Switch between Light and Dark theme"
+      aria-label="Theme: ${esc(getThemeLabel(mode))}. Click to switch."
     >
       ${themeIcon(mode)}
       <span>${esc(getThemeLabel(mode))}</span>
@@ -172,7 +172,7 @@ export function bindThemeAndSoundControls(root) {
   if (themeBtn) {
     const paintThemeBtn = (m, animateIcon = false) => {
       themeBtn.innerHTML = `${themeIcon(m)}<span>${esc(getThemeLabel(m))}</span>`;
-      themeBtn.setAttribute('aria-label', `Theme: ${getThemeLabel(m)}. Click to cycle.`);
+      themeBtn.setAttribute('aria-label', `Theme: ${getThemeLabel(m)}. Click to switch.`);
       if (animateIcon) {
         const svg = themeBtn.querySelector('.ui-icon');
         if (svg) svg.classList.add('theme-icon-pop');

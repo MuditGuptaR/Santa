@@ -36,7 +36,5 @@ export function icon(name, className = '') {
 }
 
 export function themeIcon(mode) {
-  if (mode === 'dark') return icon('moon');
-  if (mode === 'light') return icon('sun');
-  return icon('auto');
+  return mode === 'light' ? icon('sun') : icon('moon');
 }

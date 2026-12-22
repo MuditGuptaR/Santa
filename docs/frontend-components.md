@@ -17,7 +17,7 @@ src/public/
 │   └── admin.css               # Dual-theme calm Operate tables, modals, danger zone, audit log
 └── js/
     ├── theme-init.js           # Synchronous anti-flash bootstrap reading prefers-color-scheme + localStorage
-    ├── theme.js                # 3-state Auto / Dark / Light cycle & live OS theme listener
+    ├── theme.js                # 2-state Dark / Light toggle (defaults once to prefers-color-scheme)
     ├── icons.js                # Single-weight inline SVG icon set (stroke-width 1.8)
     ├── sky.js                  # Articulated Santa + 4-reindeer SVG, pine silhouettes, Canvas 2D snow & embers
     ├── shared.js               # api() wrapper, esc(), formatPhoneDisplay(), theme/sound popover controls

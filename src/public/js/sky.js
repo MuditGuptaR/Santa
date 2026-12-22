@@ -1,4 +1,4 @@
-import { playSleighBellEasterEgg } from './audio.js';
+import { playSantaHoHoHo } from './audio.js';
 import { prefersReducedMotion } from './shared.js';
 
 function buildPineRidgePath(width, height, seed, { treeCount, baseMin, baseMax, treeMin, treeMax }) {
@@ -564,12 +564,14 @@ export function mountWinterSky() {
       wishChance = 0.8;
     }
 
+    const dropCount = 1 + Math.floor(Math.random() * 3);
+    const span = 0.52 / dropCount;
     const giftDrops = initialStart
       ? [0.42, 0.64]
-      : Array.from({ length: 1 + Math.floor(Math.random() * 3) }, (_, i, arr) => {
-          const span = 0.52 / arr.length;
-          return 0.24 + i * span + Math.random() * span * 0.7;
-        });
+      : Array.from(
+          { length: dropCount },
+          (_, i) => 0.24 + i * span + Math.random() * span * 0.7
+        );
 
     return {
       archetype,
@@ -622,7 +624,7 @@ export function mountWinterSky() {
       const sackX = currentPass.dir === 1 ? rect.left + rect.width * 0.22 : rect.left + rect.width * 0.78;
       spawnFallingGift(sackX, rect.top + rect.height * 0.55, currentPass.currentScale || 0.9, true);
     }
-    playSleighBellEasterEgg();
+    playSantaHoHoHo();
   });
 
   function updateSleigh(dt, timeSec) {
@@ -632,6 +634,7 @@ export function mountWinterSky() {
     if (p.waiting > 0) {
       p.waiting -= dt;
       flightEl.style.opacity = '0';
+      flightEl.style.pointerEvents = 'none';
       if (p.waiting <= 0) {
         currentPass = pickNextPass(false);
       }
@@ -646,6 +649,7 @@ export function mountWinterSky() {
     if (p.progress >= 1) {
       p.waiting = p.breather;
       flightEl.style.opacity = '0';
+      flightEl.style.pointerEvents = 'none';
       return;
     }
 
@@ -672,6 +676,7 @@ export function mountWinterSky() {
     const edgeFade = Math.min(1, p.progress / 0.06, (1 - p.progress) / 0.06);
     const depthAlpha = p.archetype === 'moon-cross' ? 0.78 : 0.94;
     flightEl.style.opacity = (edgeFade * depthAlpha).toFixed(3);
+    flightEl.style.pointerEvents = edgeFade > 0.2 ? 'auto' : 'none';
     flightEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${p.smoothedAngle.toFixed(2)}deg)`;
     flipGroup.setAttribute('transform', p.dir === -1 ? 'translate(432 0) scale(-1 1)' : '');
 
@@ -956,10 +961,15 @@ export function mountWinterSky() {
   function tick(ts) {
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) * 0.001) : 0.016;
     lastTs = ts;
-    if (!document.hidden) {
-      drawStaticOrFrame(ts * 0.001, dt, true);
+    try {
+      if (!document.hidden) {
+        drawStaticOrFrame(ts * 0.001, dt, true);
+      }
+    } catch {
+      // Keep loop resilient against transient canvas errors
+    } finally {
+      rafId = requestAnimationFrame(tick);
     }
-    rafId = requestAnimationFrame(tick);
   }
   rafId = requestAnimationFrame(tick);
 

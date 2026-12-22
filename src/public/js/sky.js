@@ -317,6 +317,115 @@ export function mountWinterSky() {
   let flakes = [];
   const embers = [];
   const wishStars = [];
+  const fallingGifts = [];
+
+  const GIFT_PALETTES = [
+    { box: '#b8294a', ribbon: '#f3d27a', canopy: '#f5efe6', stripe: '#b8294a' },
+    { box: '#2a6f86', ribbon: '#f5efe6', canopy: '#f5efe6', stripe: '#2a6f86' },
+    { box: '#d4a634', ribbon: '#9f1239', canopy: '#faf3e6', stripe: '#d4a634' },
+  ];
+
+  function spawnFallingGift(x, y, scale = 0.85, forceParachute = false) {
+    if (fallingGifts.length >= 8) return;
+    const palette = GIFT_PALETTES[Math.floor(Math.random() * GIFT_PALETTES.length)];
+    const hasParachute = forceParachute || Math.random() < 0.74;
+    const size = (11 + Math.random() * 4.5) * Math.max(0.65, Math.min(1.18, scale));
+    fallingGifts.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 0.42,
+      vy: hasParachute ? 0.58 + Math.random() * 0.34 : 0.95 + Math.random() * 0.42,
+      size,
+      hasParachute,
+      palette,
+      rot: (Math.random() - 0.5) * 0.35,
+      vrot: (Math.random() < 0.5 ? -1 : 1) * (0.018 + Math.random() * 0.022),
+      swayPhase: Math.random() * Math.PI * 2,
+      swaySpeed: 1.5 + Math.random() * 0.8,
+      driftAmp: hasParachute ? 0.52 + Math.random() * 0.25 : 0.22,
+      life: 1,
+    });
+  }
+
+  function drawFallingGift(g, timeSec, dark) {
+    const s = g.size;
+    const alpha = Math.max(0, Math.min(1, g.life));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(g.x, g.y);
+
+    if (g.hasParachute) {
+      const sway = Math.sin(timeSec * g.swaySpeed + g.swayPhase) * 0.24;
+      ctx.rotate(sway);
+
+      const cy = -s * 1.65;
+      const cr = s * 0.95;
+
+      // Delicate strings from canopy rim to box top
+      ctx.strokeStyle = dark ? 'rgba(241, 245, 249, 0.72)' : 'rgba(36, 54, 79, 0.62)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-cr * 0.86, cy);
+      ctx.lineTo(-s * 0.14, -s * 0.52);
+      ctx.moveTo(cr * 0.86, cy);
+      ctx.lineTo(s * 0.14, -s * 0.52);
+      ctx.moveTo(0, cy - cr * 0.04);
+      ctx.lineTo(0, -s * 0.52);
+      ctx.stroke();
+
+      // Parachute canopy dome
+      ctx.fillStyle = g.palette.canopy;
+      ctx.strokeStyle = dark ? 'rgba(15, 27, 51, 0.25)' : 'rgba(36, 54, 79, 0.28)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(0, cy, cr, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Center accent stripe on canopy
+      ctx.fillStyle = g.palette.stripe;
+      ctx.beginPath();
+      ctx.ellipse(0, cy - cr * 0.48, cr * 0.28, cr * 0.48, 0, Math.PI, 0, false);
+      ctx.lineTo(cr * 0.28, cy);
+      ctx.lineTo(-cr * 0.28, cy);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.rotate(g.rot);
+    }
+
+    // Gift box body
+    const bw = s;
+    const bh = s * 0.86;
+    ctx.fillStyle = g.palette.box;
+    ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(15, 27, 51, 0.28)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, Math.max(1.5, s * 0.14));
+    } else {
+      ctx.rect(-bw * 0.5, -bh * 0.5, bw, bh);
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Cross ribbon
+    const rw = Math.max(2, s * 0.2);
+    ctx.fillStyle = g.palette.ribbon;
+    ctx.fillRect(-rw * 0.5, -bh * 0.5, rw, bh);
+    ctx.fillRect(-bw * 0.5, -rw * 0.5, bw, rw);
+
+    // Tiny bow loops on top
+    ctx.strokeStyle = g.palette.ribbon;
+    ctx.lineWidth = Math.max(1.1, s * 0.11);
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.15, -bh * 0.58, s * 0.14, s * 0.09, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(s * 0.15, -bh * 0.58, s * 0.14, s * 0.09, 0.45, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
 
   function initParticles() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -455,6 +564,13 @@ export function mountWinterSky() {
       wishChance = 0.8;
     }
 
+    const giftDrops = initialStart
+      ? [0.42, 0.64]
+      : Array.from({ length: 1 + Math.floor(Math.random() * 3) }, (_, i, arr) => {
+          const span = 0.52 / arr.length;
+          return 0.24 + i * span + Math.random() * span * 0.7;
+        });
+
     return {
       archetype,
       dir,
@@ -470,6 +586,7 @@ export function mountWinterSky() {
       waiting: 0,
       willDropWish: Math.random() < wishChance,
       wishAt: 0.35 + Math.random() * 0.3,
+      giftDrops,
       smoothedAngle: 0,
       strideClock: 0,
       currentScale: scaleStart,
@@ -498,7 +615,13 @@ export function mountWinterSky() {
   flightEl.addEventListener('click', (e) => {
     e.stopPropagation();
     const rect = flightEl.getBoundingClientRect();
-    spawnSparkBurst(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5, 26);
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    spawnSparkBurst(cx, cy, 26);
+    if (currentPass) {
+      const sackX = currentPass.dir === 1 ? rect.left + rect.width * 0.22 : rect.left + rect.width * 0.78;
+      spawnFallingGift(sackX, rect.top + rect.height * 0.55, currentPass.currentScale || 0.9, true);
+    }
     playSleighBellEasterEgg();
   });
 
@@ -644,6 +767,17 @@ export function mountWinterSky() {
         life: 1,
       });
     }
+
+    // Drop tiny wrapped gifts gently from Santa's sack mid-flight
+    while (p.giftDrops && p.giftDrops.length > 0 && p.progress >= p.giftDrops[0]) {
+      p.giftDrops.shift();
+      const rect = flightEl.getBoundingClientRect();
+      if (rect.right > 20 && rect.left < width - 20) {
+        const sackX = p.dir === 1 ? rect.left + rect.width * 0.2 : rect.left + rect.width * 0.8;
+        spawnFallingGift(sackX, rect.top + rect.height * 0.52, sc, false);
+        spawnSparkBurst(sackX, rect.top + rect.height * 0.52, 6);
+      }
+    }
   }
 
   function drawStar(cx, cy, size, alpha, color) {
@@ -732,6 +866,38 @@ export function mountWinterSky() {
       ctx.beginPath();
       ctx.arc(wStar.x, wStar.y - 10, 1.8, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // 4b. Tiny wrapped gifts floating down with parachutes or tumbling softly
+    for (let i = fallingGifts.length - 1; i >= 0; i -= 1) {
+      const g = fallingGifts[i];
+      if (animate) {
+        g.y += g.vy;
+        g.x += g.vx + Math.sin(timeSec * g.swaySpeed + g.swayPhase) * g.driftAmp;
+        if (!g.hasParachute) {
+          g.rot += g.vrot;
+          if (embers.length < 68 && Math.random() < 0.22) {
+            embers.push({
+              x: g.x + (Math.random() - 0.5) * g.size * 0.6,
+              y: g.y - g.size * 0.4,
+              vx: (Math.random() - 0.5) * 0.25,
+              vy: -0.15,
+              r: 1.0 + Math.random() * 1.1,
+              life: 0.65,
+              decay: 0.025,
+            });
+          }
+        }
+        // Fade gracefully into the pine horizon at the bottom
+        if (g.y > height - 90) {
+          g.life -= 0.024;
+        }
+        if (g.y > height + 24 || g.life <= 0) {
+          fallingGifts.splice(i, 1);
+          continue;
+        }
+      }
+      drawFallingGift(g, timeSec, dark);
     }
 
     // 5. Layered snowfall

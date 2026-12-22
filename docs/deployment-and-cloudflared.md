@@ -42,20 +42,11 @@ DB_PATH=/app/data/portal.db
 - `HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD node -e "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
 - `CMD ["node", "src/server.js"]`
 
-**`docker-compose.yml` (Coolify-ready)**:
-- Uses `expose: ["3000"]` (no hardcoded host port binding or `container_name`, so Coolify's Traefik/Caddy proxy handles routing and zero-downtime redeploys cleanly).
+**`docker-compose.yml` (Coolify + direct `cloudflared` ready)**:
+- Binds host loopback `"${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-3090}:3000"` so `cloudflared` on the VPS connects directly to `http://127.0.0.1:3090` (never exposed publicly on `0.0.0.0`). Also keeps `expose: ["3000"]` and omits `container_name` so Coolify can redeploy cleanly.
 - Declares all env vars explicitly via `${VAR:-default}` instead of a hard `env_file: .env` reference (which fails when `.env` isn't committed). `ADMIN_PASSWORD` still fails closed inside `src/config.js` if missing or shorter than 12 characters.
 - Uses named volume `secret-santa-data:/app/data` so Docker copies the image's `node:node` (`1000:1000`) ownership automatically on first start.
 - Defaults `TRUST_PROXY` to `true` and `COOKIE_SECURE` to `auto`.
-
-**Running standalone behind `cloudflared` (without Coolify)**:
-Create a `docker-compose.override.yml` locally (gitignored or untracked) with:
-```yaml
-services:
-  secret-santa:
-    ports:
-      - "${BIND_ADDR:-127.0.0.1}:${PORT:-3090}:3000"
-```
 
 ## `cloudflared` Tunnel Configuration
 

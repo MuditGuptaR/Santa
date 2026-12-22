@@ -4,6 +4,9 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    ports:
+      # Loopback-only host binding for cloudflared (never exposed on public 0.0.0.0)
+      - "${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-3090}:3000"
     expose:
       - "3000"
     environment:
